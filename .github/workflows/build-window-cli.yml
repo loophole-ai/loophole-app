@@ -1,0 +1,72 @@
+name: Build Windows CLI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build CLI (Windows x64 exe)
+        env:
+          OPENCODE_TARGET: windows-x64
+        run: bun run --cwd packages/cli script/build.ts --skip-web-ui
+
+      - name: Locate exe
+        id: exe
+        run: |
+          EXE="packages/cli/dist/loophole-cli-windows-x64/bin/loophole-cli.exe"
+          if [ ! -f "$EXE" ]; then
+            echo "Expected exe not found. Contents of dist:"
+            find packages/cli/dist -maxdepth 4 | head -50
+            exit 1
+          fi
+          ls -lh "$EXE"
+          echo "path=$EXE" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact (backup)
+        uses: actions/upload-artifact@v4
+        with:
+          name: loophole-cli-windows-x64
+          path: ${{ steps.exe.outputs.path }}
+          retention-days: 7
+
+      - name: Upload to Gofile
+        run: |
+          set -e
+          for i in 1 2 3; do
+            RESPONSE=$(curl -sS -f -F "file=@${{ steps.exe.outputs.path }}" https://upload.gofile.io/uploadfile) && break
+            echo "Upload attempt $i failed, retrying..."
+            sleep 5
+          done
+          echo "$RESPONSE"
+          LINK=$(echo "$RESPONSE" | jq -r '.data.downloadPage')
+          if [ -z "$LINK" ] || [ "$LINK" = "null" ]; then
+            echo "Gofile upload failed"
+            exit 1
+          fi
+          echo "Download link: $LINK"
+          {
+            echo "### Windows CLI build"
+            echo ""
+            echo "Gofile: $LINK"
+          } >> "$GITHUB_STEP_SUMMARY"
