@@ -34,7 +34,7 @@ jobs:
       - name: Locate exe
         id: exe
         run: |
-          EXE="packages/cli/dist/loophole-cli-windows-x64/bin/loophole-cli.exe"
+          EXE="packages/cli/dist/cli-windows-x64/bin/loophole-cli.exe"
           if [ ! -f "$EXE" ]; then
             echo "Expected exe not found. Contents of dist:"
             find packages/cli/dist -maxdepth 4 | head -50
