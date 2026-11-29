@@ -5,6 +5,20 @@ All notable changes to the Loophole CLI and desktop app.
 Format: a `## v<version>` section per release; release notes are generated from
 the section matching the version being published, so add one when cutting a release.
 
+## v1.2.3 — 2026-11-29
+
+### Highlights
+
+- **CLI version 1.2.3.**
+- Rebranded remaining user-facing `OpenCode` strings to `Loophole`, including the updater messages, and the upgrade retry now says `loophole-cli upgrade`.
+- Synced with the latest upstream OpenCode `dev`: newer core session, permission, model, and TUI work plus many fixes.
+
+### CLI
+
+#### Bug fixes
+
+- Fixed a batch of Agent Client Protocol (ACP) issues.
+
 ## v1.1.9 — 2026-11-18
 
 ### Highlights
