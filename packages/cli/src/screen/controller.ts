@@ -1633,7 +1633,7 @@ export class ScreenController {
         )
       }
     }
-    lines.push("", muted("loopholeeditor.in"))
+    lines.push("", muted("loophole-ai.com"))
     this.screen.addReport(lines.join("\n"))
   }
 

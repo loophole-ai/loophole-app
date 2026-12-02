@@ -509,7 +509,7 @@ export const ProjectSettingsExtensions: Component<{
                 kind="skills"
                 empty={projectSkills().length === 0}
                 action={
-                  <ExternalLink class="settings-extension-link" href="https://www.loopholeeditor.in/docs/skills/">
+                  <ExternalLink class="settings-extension-link" href="https://loophole-ai.com/docs/skills/">
                     {language.t("settings.extensions.addSkills")}
                   </ExternalLink>
                 }

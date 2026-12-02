@@ -272,7 +272,7 @@ export const DESKTOP_MENU: DesktopMenu[] = [
     id: "help",
     labelKey: "desktop.menu.help",
     items: [
-      { type: "item", labelKey: "desktop.menu.documentation", href: "https://www.loopholeeditor.in" },
+      { type: "item", labelKey: "desktop.menu.documentation", href: "https://loophole-ai.com" },
       { type: "item", labelKey: "desktop.menu.supportForum", href: "https://github.com/loophole-ai/issues" },
       { type: "item", labelKey: "desktop.menu.exportLogs", command: "logs.export" },
       { type: "separator" },

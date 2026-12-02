@@ -384,7 +384,7 @@ export const SettingsExtensions: Component<{
                 <span class="settings-extension-heading text-13-medium">
                   {language.t("settings.extensions.availableAll")}
                 </span>
-                <ExternalLink class="settings-extension-link text-13-regular" href="https://www.loopholeeditor.in/docs/skills/">
+                <ExternalLink class="settings-extension-link text-13-regular" href="https://loophole-ai.com/docs/skills/">
                   {language.t("settings.extensions.addSkills")}
                 </ExternalLink>
               </div>

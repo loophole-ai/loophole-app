@@ -53,7 +53,7 @@ export function createHomeProjectsController(home: HomeController, options?: { a
 
   const utility: HomeProjectsUtility = {
     settings: openSettings,
-    help: () => platform.openExternal("https://www.loopholeeditor.in/desktop-feedback"),
+    help: () => platform.openExternal("https://loophole-ai.com/desktop-feedback"),
   }
 
   if (options?.automations) utility.automations = options.automations

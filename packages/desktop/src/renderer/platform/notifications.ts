@@ -46,7 +46,7 @@ export function createDesktopNotify(
 
       const notification = new Notification(title, {
         body: description ?? "",
-        icon: "https://www.loopholeeditor.in/favicon-96x96-v3.png",
+        icon: "https://loophole-ai.com/favicon-96x96-v3.png",
         silent: true,
       })
 
