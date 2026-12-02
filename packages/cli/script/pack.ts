@@ -4,7 +4,7 @@ import pkg from "../package.json"
 import { Script } from "@opencode/script"
 import { archiveDir, npmDir } from "@opencode/script/pack"
 import { existsSync } from "fs"
-import { chmod, mkdir, rm, utimes } from "node:fs/promises"
+import { chmod, copyFile, mkdir, rm, utimes } from "node:fs/promises"
 import path from "node:path"
 
 // Packs the built CLI (dist/) into npm tarballs in dist/npm and standalone archives in dist/archives at
@@ -12,6 +12,10 @@ import path from "node:path"
 const dir = path.resolve(import.meta.dir, "..")
 const root = path.join(dir, "dist")
 process.chdir(dir)
+// npm builds the package page from README.md and LICENSE inside each tarball, so every package ships them.
+const licenseFile = path.join(dir, "LICENSE")
+const readmeFile = path.resolve(dir, "../../README.md")
+for (const file of [licenseFile, readmeFile]) if (!existsSync(file)) throw new Error(`Missing file for npm packages: ${file}`)
 await mkdir(npmDir, { recursive: true })
 await mkdir(archiveDir, { recursive: true })
 
@@ -91,6 +95,11 @@ async function packDistribution(input: {
     ),
   )
 
+  for (const name of [input.name, ...Object.keys(binaries).map((name) => name.replace("@opencode/", ""))]) {
+    const target = `${input.root}/${name}`
+    await copyFile(licenseFile, path.join(target, "LICENSE"))
+    await copyFile(readmeFile, path.join(target, "README.md"))
+  }
   await Promise.all(Object.keys(binaries).map((name) => pack(`${input.root}/${name.replace("@opencode/", "")}`)))
   await pack(`${input.root}/${input.name}`)
   await Promise.all(

@@ -59,7 +59,7 @@ export default Runtime.handler(
     // --- git ---------------------------------------------------------------
     const version = gitText(["--version"])
     if (version.code !== 0) {
-      add("git", "warn", "not found — loophole commit needs git")
+      add("git", "warn", "not found — loophole-cli commit needs git")
     } else {
       const inside = gitText(["rev-parse", "--is-inside-work-tree"])
       add(
@@ -133,7 +133,7 @@ export default Runtime.handler(
       if (found) {
         add("server", "pass", `background service reachable at ${found.url}`)
       } else {
-        add("server", "warn", "not running — start it by running `loophole` once, or use --standalone")
+        add("server", "warn", "not running — start it by running `loophole-cli` once, or use --standalone")
       }
     }
 
@@ -150,7 +150,7 @@ export default Runtime.handler(
       }
       process.stdout.write(EOL)
       process.stdout.write(`${String(checks.length)} checks · ${String(failures)} failed · ${String(warnings)} warning${warnings === 1 ? "" : "s"}${EOL}`)
-      if (failures > 0) process.stdout.write("Fix the FAIL entries above and re-run `loophole doctor`." + EOL)
+      if (failures > 0) process.stdout.write("Fix the FAIL entries above and re-run `loophole-cli doctor`." + EOL)
     }
 
     if (failures > 0) process.exitCode = 1

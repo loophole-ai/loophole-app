@@ -41,8 +41,10 @@ import {
 import { getNativeClipboard, type SlashCommand } from "@loophole/tui-engine"
 
 import { selfCommand } from "../util/process"
-import { OPENCODE_VERSION } from "../version"
-import { readScreenPreferences, saveScreenModel } from "./preferences"
+import { OPENCODE_CHANNEL, OPENCODE_VERSION } from "../version"
+import * as ReleaseNotes from "../services/release-notes"
+import { decide } from "@opencode/tui/util/highlights"
+import { readAnnouncedVersion, readScreenPreferences, saveAnnouncedVersion, saveScreenModel } from "./preferences"
 
 export interface ScreenControllerOptions {
   readonly client: OpenCodeClient
@@ -69,7 +71,7 @@ const BUILTIN_COMMANDS: readonly SlashCommand[] = [
   { name: "h", description: "Alias of /help" },
   { name: "?", description: "Alias of /help" },
   { name: "version", description: "Show the Loophole version" },
-  { name: "changelog", description: "Show this build's version and highlights" },
+  { name: "changelog", description: "Show what changed: /changelog, /changelog latest, /changelog 1.2.3" },
   { name: "release-notes", description: "Alias of /changelog" },
   { name: "feedback", description: "Show where to send feedback" },
   { name: "sessions", description: "Switch to another session" },
@@ -124,7 +126,7 @@ const BUILTIN_COMMANDS: readonly SlashCommand[] = [
   { name: "theme", description: "Alias of /themes" },
   { name: "status", description: "Show session status and token usage" },
   { name: "debug", description: "Show connection and session details" },
-  { name: "highlights", description: "Show this build's version and a short summary" },
+  { name: "highlights", description: "Alias of /changelog" },
   { name: "pair", description: "Pair another device with this server" },
   { name: "web", description: "Alias of /pair" },
   { name: "restart", description: "Show how to restart the local service" },
@@ -505,12 +507,19 @@ export class ScreenController {
 
   async start(): Promise<void> {
     this.screen.setVersion(OPENCODE_VERSION)
-    // One-shot home-screen announcement. Kept before start() so it lands in the
-    // first frame above the transcript instead of being inserted later.
-    this.screen.setAnnouncement({
-      title: `New release: Loophole ${OPENCODE_VERSION}`,
-      detail: "Run /changelog to see what changed, or /connect to add a provider key.",
-    })
+    // Once per version: the home-screen announcement lands in the first frame above the transcript. It is skipped for
+    // local and dev builds and after the version was announced before (stored in the screen state file).
+    if (OPENCODE_CHANNEL !== "local" && OPENCODE_CHANNEL !== "dev") {
+      // The banner has no highlights of its own, so count 1; history is true because even a first run may see it.
+      const action = decide({ version: OPENCODE_VERSION, count: 1, history: true, seen: readAnnouncedVersion() })
+      if (action === "show") {
+        saveAnnouncedVersion(OPENCODE_VERSION)
+        this.screen.setAnnouncement({
+          title: `Loophole ${OPENCODE_VERSION} is installed.`,
+          detail: "Run /changelog to see what's new.",
+        })
+      }
+    }
     this.screen.start()
     if (this.sessionID) this.ready = this.loadSession()
     void this.pumpEvents()
@@ -757,7 +766,7 @@ export class ScreenController {
         case "version":
           return this.screen.addStatus(`Loophole ${OPENCODE_VERSION}`)
         case "changelog":
-          return await this.showHighlights()
+          return await this.showChangelog(args)
         case "feedback":
           return this.screen.addStatus(
             "Feedback\nReport issues and ideas at https://github.com/loophole-ai/loophole-app/issues",
@@ -867,7 +876,7 @@ export class ScreenController {
         case "debug":
           return await this.showDebug()
         case "highlights":
-          return await this.showHighlights()
+          return await this.showChangelog(args)
         case "pair":
           return await this.pairDevice()
         case "restart":
@@ -1862,11 +1871,19 @@ export class ScreenController {
     this.screen.addStatus(`Debug\n${lines.join("\n")}`)
   }
 
-  private async showHighlights(): Promise<void> {
-    const info = await this.api.server.info().catch(() => undefined)
-    this.screen.addStatus(
-      `Loophole ${info?.version ?? ""}\nThe Loophole terminal screen: sessions, agents, tools, MCP, skills, plugins and the full command set.`,
-    )
+  /**
+   * /changelog shows the notes of this version, /changelog latest the newest release, /changelog 1.2.3 a given version.
+   * The notes come from the GitHub release; see services/release-notes.ts for the fallbacks.
+   */
+  private async showChangelog(args: string): Promise<void> {
+    const arg = args.trim().split(/\s+/)[0] ?? ""
+    const version = arg.toLowerCase() === "latest" ? "latest" : arg ? ReleaseNotes.normalize(arg) : OPENCODE_VERSION
+    if (!version) {
+      return this.screen.addStatus("Use /changelog, /changelog latest, or /changelog 1.2.3", "warning")
+    }
+    const notes = await ReleaseNotes.load({ version })
+    const title = notes.version ? `Loophole ${notes.version}` : "Loophole"
+    this.screen.addStatus(`${title} — what's new\n${notes.text}`)
   }
 
   private async pairDevice(): Promise<void> {

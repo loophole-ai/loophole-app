@@ -20,6 +20,8 @@ export interface ScreenModelPreference {
 export interface ScreenPreferences {
   readonly model?: ScreenModelPreference
   readonly recentModels?: ReadonlyArray<ScreenModelPreference>
+  /** Last version whose startup banner was shown, so the banner appears once per version. */
+  readonly announced?: string
 }
 
 const MAX_RECENT = 8
@@ -52,6 +54,7 @@ export function readScreenPreferences(): ScreenPreferences {
     return {
       ...(model ? { model } : {}),
       ...(recent && recent.length > 0 ? { recentModels: recent } : {}),
+      ...(typeof record.announced === "string" && record.announced ? { announced: record.announced } : {}),
     }
   } catch {
     return {}
@@ -77,5 +80,13 @@ export function saveScreenModel(model: ScreenModelPreference): void {
     0,
     MAX_RECENT,
   )
-  write({ model, recentModels: recent })
+  write({ ...current, model, recentModels: recent })
+}
+
+export function readAnnouncedVersion(): string | undefined {
+  return readScreenPreferences().announced
+}
+
+export function saveAnnouncedVersion(version: string): void {
+  write({ ...readScreenPreferences(), announced: version })
 }

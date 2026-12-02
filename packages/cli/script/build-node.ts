@@ -31,7 +31,10 @@ const bundleOnly = process.argv.includes("--bundle-only")
 const single = process.argv.includes("--single")
 const skipInstall = process.argv.includes("--skip-install")
 const appArchiveOnly = process.argv.includes("--app-archive-only")
-const highlights = Script.preview ? undefined : embed(process.env.OPENCODE_RELEASE_NOTES)
+// Loophole's forge workflow builds with OPENCODE_CHANNEL=prod, which counts as a preview channel. It sets
+// OPENCODE_EMBED_HIGHLIGHTS=1 so its release builds still embed the notes it passes in OPENCODE_RELEASE_NOTES.
+const highlights =
+  Script.preview && process.env.OPENCODE_EMBED_HIGHLIGHTS !== "1" ? undefined : embed(process.env.OPENCODE_RELEASE_NOTES)
 const requestedArchive = process.env.OPENCODE_APP_ARCHIVE
 const archivePath = requestedArchive ? path.resolve(dir, requestedArchive) : undefined
 const requested = process.env.OPENCODE_TARGET

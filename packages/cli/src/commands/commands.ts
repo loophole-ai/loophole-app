@@ -445,6 +445,20 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
         ),
       },
     }),
+    Spec.make("changelog", {
+      description: "Show what changed in a Loophole CLI release",
+      params: {
+        version: Argument.String("version").pipe(
+          Argument.withDescription("Version to show, with or without a leading v (default: the installed version)"),
+          Argument.optional,
+        ),
+        latest: Flag.Boolean("latest").pipe(
+          Flag.withDescription("Show the newest release instead of the installed version"),
+          Flag.withDefault(false),
+        ),
+        json: Flag.Boolean("json").pipe(Flag.withDescription("Output the notes as JSON"), Flag.withDefault(false)),
+      },
+    }),
     Spec.make("export-zip", {
       description: "Export a session as a .zip archive (transcript.md, session.json, diagnostics)",
       globalFlags: ServerFlags,

@@ -3,28 +3,56 @@ import path from "path"
 import { parse } from "../src/highlights"
 
 describe("highlights", () => {
-  test("parses the v2.0.27 release notes", async () => {
+  const section = async (version: string) => {
     const changelog = await Bun.file(path.resolve(import.meta.dir, "../../../CHANGELOG.md")).text()
-    const notes = changelog.split(/^## v2\.0\.27 .*$/m)[1].split(/^## /m)[0]
-    const result = parse(notes)
+    return changelog.split(new RegExp(`^## v${version.replaceAll(".", "\\.")} .*$`, "m"))[1].split(/^## /m)[0]
+  }
+
+  test("parses the Loophole v1.2.4 release notes", async () => {
+    const result = parse(await section("1.2.4"))
 
     expect(result.problems).toEqual([])
     expect(result.items.map((item) => item.title)).toEqual([
-      "Built-In Worktree Tools",
-      "Safer Remote Pairing",
-      "Installable Web App",
-      "Clear Session Failures",
-      "Automatic Project Cleanup",
+      "MIT license and README on npm",
+      "Working `/changelog`",
+      "New `changelog` command",
+      "Upgrade shows what's new",
+      "Startup banner once per version",
     ])
-    expect(result.items[0].body).toBe(
-      "Ask OpenCode to use `worktree_create`, `worktree_list`, and `worktree_remove` in Code Mode. You can create " +
-        "isolated worktrees, move sessions into them, and remove them with normal edit approval.",
-    )
     expect(result.items[2].body).toBe(
-      "Use Chrome or Edge’s Install button to install the OpenCode web app, including when it runs behind an " +
-        "authenticating proxy.",
+      "Run `loophole-cli changelog [version]` to read release notes in the terminal. Add `--latest` for the newest release or `--json` for scripts.",
     )
-    expect(result.items.some((item) => item.body.includes("github.com") || item.body.includes("(["))).toBe(false)
+  })
+
+  test("every Loophole release with a Highlights section parses cleanly", async () => {
+    for (const version of ["1.2.4", "1.2.3", "1.1.9"]) {
+      const result = parse(await section(version))
+      expect(result.problems).toEqual([])
+      expect(result.items.length).toBeGreaterThan(0)
+      for (const item of result.items) {
+        expect(item.title.length).toBeLessThanOrEqual(60)
+        expect(item.body.length).toBeLessThanOrEqual(300)
+      }
+    }
+  })
+
+  test("parses the Loophole bullet format", () => {
+    const result = parse(
+      "### Highlights\n\n- **`loophole-cli doctor`**: Check the install in one pass. Add `--json` for scripts.\n- **Plain title**: One sentence.\n",
+    )
+    expect(result).toEqual({
+      items: [
+        { title: "`loophole-cli doctor`", body: "Check the install in one pass. Add `--json` for scripts." },
+        { title: "Plain title", body: "One sentence." },
+      ],
+      problems: [],
+    })
+  })
+
+  test("skips a bullet that has only a bold title", () => {
+    const result = parse("### Highlights\n\n- **CLI version 1.2.3.**\n- **Good**: Works.\n")
+    expect(result.items).toEqual([{ title: "Good", body: "Works." }])
+    expect(result.problems).toHaveLength(1)
   })
 
   test("joins wrapped lines and drops multiple trailing links", () => {

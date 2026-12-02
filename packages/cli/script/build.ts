@@ -33,7 +33,10 @@ const requestedTarget = process.env.OPENCODE_TARGET
 const skipInstall = process.argv.includes("--skip-install")
 const skipWebUi = process.argv.includes("--skip-web-ui")
 const solidPlugin = createSolidTransformPlugin()
-const highlights = Script.preview ? undefined : embed(process.env.OPENCODE_RELEASE_NOTES)
+// Loophole's forge workflow builds with OPENCODE_CHANNEL=prod, which counts as a preview channel. It sets
+// OPENCODE_EMBED_HIGHLIGHTS=1 so its release builds still embed the notes it passes in OPENCODE_RELEASE_NOTES.
+const highlights =
+  Script.preview && process.env.OPENCODE_EMBED_HIGHLIGHTS !== "1" ? undefined : embed(process.env.OPENCODE_RELEASE_NOTES)
 const releaseAssets = new Map<string, Promise<Map<string, string>>>()
 const modelsSnapshot = modelsSnapshotPlugin(await bundledModelsSnapshot())
 
@@ -247,7 +250,7 @@ export default { path: file, version: ${JSON.stringify(opencodePty.version)}, sh
       {
         name: `@loophole-ai/${name}`,
         version: Script.version,
-        license: "SEE LICENSE IN LICENSE",
+        license: "MIT",
         repository: { type: "git", url: "git+https://github.com/loophole-ai/loophole-app.git" },
         os: [item.os],
         cpu: [item.arch],

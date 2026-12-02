@@ -61,7 +61,7 @@ The CLI supports Tab-complete agents, slash commands (`/todo`, `/handoff`, `/com
 
 ## Scope
 
-- **CLI** — terminal-based AI agent (`loophole-cli` / `lhc` / `loophole`, depending on install method)
+- **CLI** — terminal-based AI agent (installed commands: `loophole-cli` and `lhc`)
 - **Desktop** — native desktop app bundling the CLI engine (`loophole` binary + UI)
 - **IDE** — a full AI-native editor built on Void/VS Code, at [loophole-ai/loophole-ide](https://github.com/loophole-ai/loophole-ide)
 

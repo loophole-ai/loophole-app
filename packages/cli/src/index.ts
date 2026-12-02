@@ -86,6 +86,7 @@ const Handlers = Runtime.handlers(Commands, {
   stats: () => import("./commands/handlers/stats"),
   commit: () => import("./commands/handlers/commit"),
   doctor: () => import("./commands/handlers/doctor"),
+  changelog: () => import("./commands/handlers/changelog"),
   "export-zip": () => import("./commands/handlers/export-zip"),
   "import-sessions": () => import("./commands/handlers/import-sessions"),
   mini: () => import("./commands/handlers/mini"),

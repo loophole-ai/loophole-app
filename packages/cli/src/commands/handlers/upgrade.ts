@@ -4,6 +4,7 @@ import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
 import { Updater } from "../../services/updater"
 import { handlePromptErrors } from "../../ui/prompt"
+import * as ReleaseNotes from "../../services/release-notes"
 import { OPENCODE_VERSION } from "../../version"
 import { stripVTControlCharacters } from "node:util"
 
@@ -36,6 +37,13 @@ export default Runtime.handler(
         Effect.tap(() => Effect.sync(() => progress.stop("Upgrade complete"))),
         Effect.tapCause(() => Effect.sync(() => progress.stop("Upgrade failed", 1))),
       )
+      // Show what is new. Best effort: a failed fetch must never fail a finished upgrade. This process is still the old
+      // version, so its embedded highlights are not used for the new one (load only uses them for the running version).
+      const notes = yield* Effect.promise(() => ReleaseNotes.load({ version })).pipe(
+        Effect.catchCause(() => Effect.succeed(undefined)),
+      )
+      if (notes && notes.source !== "none") log.message(`What's new in Loophole ${notes.version}\n${notes.text}`)
+      else log.info(`See what's new: loophole-cli changelog ${version}`)
       outro("Done")
     },
     (effect) =>
