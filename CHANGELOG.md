@@ -8,6 +8,14 @@ the section matching the version being published, so add one when cutting a rele
 Only Loophole releases are listed here, newest first. Entries imported from upstream OpenCode are kept in
 `CHANGELOG-opencode-upstream.md`.
 
+## v1.2.5 — 2026-12-02
+
+### CLI
+
+#### Bug fixes
+
+- Fixed GitHub rate limiting for the `changelog` command.
+
 ## v1.2.4 — 2026-12-02
 
 ### Highlights
