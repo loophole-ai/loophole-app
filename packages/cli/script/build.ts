@@ -5,6 +5,7 @@ import { createHash } from "node:crypto"
 import { mkdir, rm } from "fs/promises"
 import path from "path"
 import { Script } from "@opencode/script"
+import { embedFile as embedHistory } from "@opencode/script/changelog"
 import { embed } from "@opencode/script/highlights"
 import { createSolidTransformPlugin } from "@opentui/solid/bun-plugin"
 import type { BunPlugin } from "bun"
@@ -37,6 +38,11 @@ const solidPlugin = createSolidTransformPlugin()
 // OPENCODE_EMBED_HIGHLIGHTS=1 so its release builds still embed the notes it passes in OPENCODE_RELEASE_NOTES.
 const highlights =
   Script.preview && process.env.OPENCODE_EMBED_HIGHLIGHTS !== "1" ? undefined : embed(process.env.OPENCODE_RELEASE_NOTES)
+// The newest versions of CHANGELOG.md travel in the same builds, so `/changelog` needs no network for them.
+const history =
+  Script.preview && process.env.OPENCODE_EMBED_HIGHLIGHTS !== "1"
+    ? undefined
+    : embedHistory(path.resolve(dir, "../../CHANGELOG.md"))
 const releaseAssets = new Map<string, Promise<Map<string, string>>>()
 const modelsSnapshot = modelsSnapshotPlugin(await bundledModelsSnapshot())
 
@@ -230,6 +236,7 @@ export default { path: file, version: ${JSON.stringify(opencodePty.version)}, sh
       OPENCODE_CHANNEL: `'${Script.channel}'`,
       OPENCODE_ARTIFACT: `'cli'`,
       ...(highlights ? { OPENCODE_RELEASE_HIGHLIGHTS: JSON.stringify(highlights) } : {}),
+      ...(history ? { OPENCODE_RELEASE_HISTORY: JSON.stringify(history) } : {}),
       OPENCODE_LIBC: item.os === "linux" ? `'${item.abi ?? "glibc"}'` : "undefined",
       // FFF_LIBC selects the fff native lib variant: "musl" or "gnu".
       FFF_LIBC: item.os === "linux" ? `'${item.abi ?? "gnu"}'` : "undefined",

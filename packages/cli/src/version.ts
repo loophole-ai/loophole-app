@@ -4,6 +4,7 @@ declare const OPENCODE_VERSION: string
 declare const OPENCODE_CHANNEL: string
 declare const OPENCODE_ARTIFACT: string
 declare const OPENCODE_RELEASE_HIGHLIGHTS: string
+declare const OPENCODE_RELEASE_HISTORY: string
 
 const version = typeof OPENCODE_VERSION === "string" ? OPENCODE_VERSION : "local"
 const channel = typeof OPENCODE_CHANNEL === "string" ? OPENCODE_CHANNEL : "local"
@@ -19,10 +20,22 @@ const highlights =
       )
     : []
 
+// Release builds also embed the newest versions of CHANGELOG.md, so `/changelog` works offline and without GitHub.
+const history =
+  typeof OPENCODE_RELEASE_HISTORY === "string"
+    ? Option.getOrElse(
+        Schema.decodeUnknownOption(
+          Schema.fromJsonString(Schema.Array(Schema.Struct({ version: Schema.String, notes: Schema.String }))),
+        )(OPENCODE_RELEASE_HISTORY),
+        () => [],
+      )
+    : []
+
 export {
   version as OPENCODE_VERSION,
   channel as OPENCODE_CHANNEL,
   artifact as OPENCODE_ARTIFACT,
   highlights as OPENCODE_HIGHLIGHTS,
+  history as OPENCODE_HISTORY,
 }
 export const OPENCODE_LOCAL = channel === "local"

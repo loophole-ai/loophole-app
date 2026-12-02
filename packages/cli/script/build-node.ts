@@ -7,6 +7,7 @@ import os from "node:os"
 import path from "node:path"
 import { build } from "vite"
 import { Script } from "@opencode/script"
+import { embedFile as embedHistory } from "@opencode/script/changelog"
 import { embed } from "@opencode/script/highlights"
 import pkg from "../package.json"
 import { collectNodeAssets, copyNodeAssets, hashNodeAssets, seaAssetMap } from "./node-assets"
@@ -35,6 +36,11 @@ const appArchiveOnly = process.argv.includes("--app-archive-only")
 // OPENCODE_EMBED_HIGHLIGHTS=1 so its release builds still embed the notes it passes in OPENCODE_RELEASE_NOTES.
 const highlights =
   Script.preview && process.env.OPENCODE_EMBED_HIGHLIGHTS !== "1" ? undefined : embed(process.env.OPENCODE_RELEASE_NOTES)
+// The newest versions of CHANGELOG.md travel in the same builds, so `/changelog` needs no network for them.
+const history =
+  Script.preview && process.env.OPENCODE_EMBED_HIGHLIGHTS !== "1"
+    ? undefined
+    : embedHistory(path.resolve(dir, "../../CHANGELOG.md"))
 const requestedArchive = process.env.OPENCODE_APP_ARCHIVE
 const archivePath = requestedArchive ? path.resolve(dir, requestedArchive) : undefined
 const requested = process.env.OPENCODE_TARGET
@@ -102,6 +108,7 @@ for (const target of targets) {
     version: Script.version,
     channel: Script.channel,
     highlights,
+    history,
     modelsSnapshot,
     assetHash,
     target,

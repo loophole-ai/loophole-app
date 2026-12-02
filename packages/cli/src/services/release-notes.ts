@@ -3,14 +3,16 @@
  *
  * Notes come from the GitHub releases of loophole-ai/cli (tag `v<version>`). forge builds those release notes from
  * CHANGELOG.md. Everything here is best effort: a slow network, a missing release or GitHub's unauthenticated rate limit
- * (60 requests per hour) never throws. The caller always gets a result, and falls back to the highlights embedded in
+ * (60 requests per hour) never throws. Release builds embed the notes of their newest versions (CHANGELOG.md), and those
+ * are answered without any request at all. Requests to GitHub are authenticated when GITHUB_TOKEN or GH_TOKEN is set (5000 per
+ * hour), and a rate-limit pause is saved to disk so separate CLI runs respect it too. The caller always gets a result, and falls back to the highlights embedded in
  * the build, then to a short friendly message.
  */
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { Global } from "@opencode/util/global"
-import { OPENCODE_HIGHLIGHTS, OPENCODE_VERSION } from "../version"
+import { OPENCODE_HIGHLIGHTS, OPENCODE_HISTORY, OPENCODE_VERSION } from "../version"
 
 export const RELEASES_URL = "https://github.com/loophole-ai/cli/releases"
 export const FALLBACK_MESSAGE = `Could not load release notes. See ${RELEASES_URL}`
@@ -19,6 +21,9 @@ const API = "https://api.github.com/repos/loophole-ai/cli/releases"
 const TIMEOUT_MS = 4_000
 const VERSION_TTL_MS = 24 * 60 * 60 * 1000
 const LATEST_TTL_MS = 10 * 60 * 1000
+const MIN_PAUSE_MS = 60 * 1000
+const DEFAULT_PAUSE_MS = 10 * 60 * 1000
+const MAX_PAUSE_MS = 60 * 60 * 1000
 const MAX_LINES = 18
 const MAX_CHARS = 1_600
 
@@ -27,6 +32,12 @@ export type FetchFailure = "not-found" | "rate-limited" | "timeout" | "offline" 
 export type Fetched =
   | { readonly ok: true; readonly version: string; readonly name: string; readonly body: string; readonly cached: boolean }
   | { readonly ok: false; readonly reason: FetchFailure }
+
+export interface HistoryEntry {
+  readonly version: string
+  /** Markdown of the CHANGELOG.md section, without its `## v<version>` heading. */
+  readonly notes: string
+}
 
 export interface Notes {
   /** Version the notes are for; empty when nothing could be loaded. */
@@ -42,6 +53,10 @@ export interface Options {
   /** Directory of the disk cache. Pass `null` to disable it (tests). */
   readonly cacheDir?: string | null
   readonly now?: () => number
+  /** GitHub token. Defaults to GITHUB_TOKEN or GH_TOKEN. Pass `null` to send requests without one (tests). */
+  readonly token?: string | null
+  /** Notes embedded in the build, newest first. Defaults to the ones this build carries. */
+  readonly history?: readonly HistoryEntry[]
 }
 
 type CacheEntry = { readonly version: string; readonly name: string; readonly body: string; readonly savedAt: number }
@@ -104,6 +119,62 @@ function writeCache(options: Options, key: string, entry: CacheEntry) {
   }
 }
 
+function blockFile(options: Options): string | undefined {
+  if (options.cacheDir === null) return undefined
+  return join(options.cacheDir ?? join(Global.Path.cache, "release-notes"), "rate-limit.json")
+}
+
+/** When requests may resume. Looks at memory first, then at the pause saved by an earlier CLI run. */
+function readBlockedUntil(options: Options): number {
+  if (blockedUntil > 0) return blockedUntil
+  const file = blockFile(options)
+  if (!file) return 0
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(file, "utf8"))
+    const until = typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>).until : undefined
+    if (typeof until === "number" && Number.isFinite(until)) {
+      blockedUntil = until
+      return until
+    }
+  } catch {
+    // No saved pause, or an unreadable one. Either way there is nothing to respect.
+  }
+  return 0
+}
+
+function writeBlockedUntil(options: Options, until: number) {
+  blockedUntil = until
+  const file = blockFile(options)
+  if (!file) return
+  try {
+    mkdirSync(dirname(file), { recursive: true })
+    const temp = `${file}.tmp`
+    writeFileSync(temp, JSON.stringify({ until }), "utf8")
+    renameSync(temp, file)
+  } catch {
+    // Saving the pause is a convenience. Never fail because it cannot be saved.
+  }
+}
+
+/**
+ * How long to stay away from GitHub after this response, or undefined when the response is not a rate limit.
+ * Covers the primary limit (429, or 403 with no requests remaining) and the secondary limit (403 or 429 with
+ * `retry-after`). The pause is kept between one minute and one hour.
+ */
+function rateLimitPause(response: Response, now: number): number | undefined {
+  const retryAfter = Number(response.headers.get("retry-after"))
+  const hasRetryAfter = response.headers.has("retry-after") && Number.isFinite(retryAfter) && retryAfter >= 0
+  const remaining = response.headers.get("x-ratelimit-remaining")
+  if (response.status !== 429 && remaining !== "0" && !hasRetryAfter) return undefined
+  const reset = Number(response.headers.get("x-ratelimit-reset"))
+  const wait = hasRetryAfter
+    ? retryAfter * 1000
+    : Number.isFinite(reset) && reset > 0
+      ? reset * 1000 - now
+      : DEFAULT_PAUSE_MS
+  return Math.min(Math.max(wait, MIN_PAUSE_MS), MAX_PAUSE_MS)
+}
+
 /**
  * Fetches the GitHub release for one version, or the newest release when `version` is "latest".
  * Fresh cache entries are used without touching the network. When the network fails, an old cache entry is still better
@@ -123,27 +194,33 @@ export async function fetchRelease(version: string | "latest", options: Options 
       ? { ok: true, version: cached.version, name: cached.name, body: cached.body, cached: true }
       : { ok: false, reason }
 
-  if (now() < blockedUntil) return stale("rate-limited")
+  if (now() < readBlockedUntil(options)) return stale("rate-limited")
 
   const request = options.fetch ?? fetch
   const url = wanted === "latest" ? `${API}/latest` : `${API}/tags/v${wanted}`
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? TIMEOUT_MS)
   try {
-    const response = await request(url, {
-      signal: controller.signal,
-      headers: { Accept: "application/vnd.github+json", "User-Agent": `loophole-cli/${OPENCODE_VERSION}` },
-    })
+    const token = options.token === undefined ? process.env.GITHUB_TOKEN || process.env.GH_TOKEN : options.token
+    const send = (auth: string | null | undefined) =>
+      request(url, {
+        signal: controller.signal,
+        headers: {
+          Accept: "application/vnd.github+json",
+          "User-Agent": `loophole-cli/${OPENCODE_VERSION}`,
+          ...(auth ? { Authorization: `Bearer ${auth}` } : {}),
+        },
+      })
+    let response = await send(token)
+    // A stale or revoked token must not break the changelog: try again without it.
+    if (response.status === 401 && token) response = await send(undefined)
     if (response.status === 404) return { ok: false, reason: "not-found" }
     if (response.status === 403 || response.status === 429) {
-      const remaining = response.headers.get("x-ratelimit-remaining")
-      const reset = Number(response.headers.get("x-ratelimit-reset"))
-      if (response.status === 429 || remaining === "0") {
-        // Pause until GitHub says the limit resets, at most one hour, so we do not hammer it.
-        blockedUntil = now() + (Number.isFinite(reset) && reset > 0 ? Math.min(reset * 1000 - now(), 3_600_000) : 600_000)
-        return stale("rate-limited")
-      }
-      return stale("error")
+      const pause = rateLimitPause(response, now())
+      if (pause === undefined) return stale("error")
+      // Stay away from GitHub until the limit resets, so we do not hammer it. Saved to disk for the next run.
+      writeBlockedUntil(options, now() + pause)
+      return stale("rate-limited")
     }
     if (!response.ok) return stale("error")
     const json: unknown = await response.json()
@@ -208,17 +285,30 @@ export function embeddedText(): string {
 }
 
 /**
- * What to show for a version. Order: fetched notes, then the highlights embedded in this build (only for the version
- * this build is), then a short friendly message. Never throws.
+ * What to show for a version. Order: the notes embedded in this build for that version (no request), then the GitHub
+ * release, then, when GitHub cannot be reached, the newest embedded notes or the highlights of this build (only for the
+ * version this build is), then a short friendly message. Never throws.
+ *
+ * "latest" always asks GitHub first, because the newest release can be newer than this build.
  */
 export async function load(input: { readonly version: string | "latest"; readonly current?: string }, options: Options = {}): Promise<Notes> {
   const current = input.current ?? OPENCODE_VERSION
+  const history = options.history ?? OPENCODE_HISTORY
+  const wanted = input.version === "latest" ? undefined : normalize(input.version)
+
+  const known = wanted ? history.find((entry) => normalize(entry.version) === wanted) : undefined
+  const embedded = known ? toPlainText(known.notes) : ""
+  if (wanted && embedded) return { version: wanted, text: embedded, source: "embedded" }
+
   const fetched = await fetchRelease(input.version, options).catch((): Fetched => ({ ok: false, reason: "error" }))
   if (fetched.ok) {
     const text = toPlainText(fetched.body)
     if (text) return { version: fetched.version, text, source: "github" }
   }
-  const wanted = input.version === "latest" ? undefined : normalize(input.version)
+  if (input.version === "latest" && !fetched.ok) {
+    const newest = history.find((entry) => normalize(entry.version) && toPlainText(entry.notes))
+    if (newest) return { version: normalize(newest.version) ?? newest.version, text: toPlainText(newest.notes), source: "embedded" }
+  }
   if (wanted === normalize(current) || (input.version === "latest" && !fetched.ok)) {
     const text = embeddedText()
     if (text) return { version: normalize(current) ?? current, text: toPlainText(text), source: "embedded" }
