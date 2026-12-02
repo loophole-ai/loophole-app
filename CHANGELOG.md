@@ -10,6 +10,10 @@ Only Loophole releases are listed here, newest first. Entries imported from upst
 
 ## v1.2.5 — 2026-12-02
 
+### Highlights
+
+- **GitHub rate-limit fix**: `loophole-cli changelog` no longer hits GitHub rate limits.
+
 ### CLI
 
 #### Bug fixes
