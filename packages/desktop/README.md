@@ -1,6 +1,6 @@
 # Loophole Desktop
 
-The OpenCode Desktop app, built with Electron.
+The Loophole Desktop app, built with Electron.
 
 ## Development
 
