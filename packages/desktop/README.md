@@ -1,4 +1,4 @@
-# OpenCode Desktop
+# Loophole Desktop
 
 The OpenCode Desktop app, built with Electron.
 
