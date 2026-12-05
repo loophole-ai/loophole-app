@@ -1,0 +1,50 @@
+/*
+ * Design tokens the agent manager stylesheet expects, expressed in terms of the
+ * app theme so the panel follows light/dark and the selected theme.
+ */
+.am-layout {
+  --am-font-size-10: 10px;
+  --am-font-size-11: 11px;
+  --am-font-size-12: 12px;
+  --am-font-size-13: 13px;
+  --am-font-size-14: 14px;
+  --am-font-size-15: 15px;
+  --am-font-size-16: 16px;
+  --am-font-size-17: 17px;
+  --am-font-size-18: 18px;
+  --am-font-size-19: 19px;
+  --am-font-size-20: 20px;
+  --am-font-size-21: 21px;
+  --am-font-size-22: 22px;
+  --am-font-size-23: 23px;
+  --am-font-size-24: 24px;
+  --am-font-scale: 1;
+
+  --text-muted: var(--text-weak);
+  --text-warning: var(--icon-warning-base);
+  --text-error: var(--icon-critical-base);
+  --text-error-base: var(--icon-critical-base);
+  --text-on-fill: var(--text-on-interactive-base);
+  --surface-warning: var(--surface-warning-base);
+  --border-warning: var(--border-warning-base);
+  --surface-interactive-strong: var(--surface-interactive-hover);
+  --surface-interactive-strong-hover: var(--surface-interactive-hover);
+
+  --vscode-focusBorder: var(--border-interactive-focus);
+  --vscode-panel-border: var(--border-weak-base);
+  --vscode-editor-background: var(--surface-base);
+  --vscode-list-hoverBackground: var(--surface-base-hover);
+  --vscode-list-activeSelectionForeground: var(--text-base);
+  --vscode-foreground: var(--text-base);
+  --vscode-input-foreground: var(--text-base);
+  --vscode-input-background: var(--surface-inset-base);
+  --vscode-textLink-foreground: var(--text-interactive-base);
+  --vscode-textLink-activeForeground: var(--text-interactive-base);
+  --vscode-disabledForeground: var(--text-weaker);
+  --vscode-testing-iconPassed: var(--icon-success-base);
+  --vscode-testing-iconFailed: var(--icon-critical-base);
+  --vscode-charts-yellow: var(--icon-warning-base);
+  --vscode-errorForeground: var(--icon-critical-base);
+  --vscode-notificationsWarningIcon-foreground: var(--icon-warning-base);
+  --vscode-button-foreground: var(--text-on-interactive-base);
+}
