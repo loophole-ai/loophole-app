@@ -1,7 +1,6 @@
 import { Button as BaseButton, type ButtonProps as BaseButtonProps } from "@opencode/ui/button"
 import { Icon as BaseIcon, type IconProps } from "@opencode/ui/icon"
 import { IconButton as BaseIconButton } from "@opencode/ui/icon-button"
-import { Loader } from "@opencode/ui/loader"
 import { type ComponentProps, type JSX, splitProps } from "solid-js"
 import { iconName } from "./icons"
 
@@ -11,8 +10,31 @@ import { iconName } from "./icons"
  * markup and only changes here if the shared components change.
  */
 
-export { Tooltip } from "@opencode/ui/tooltip"
+import { Tooltip, type TooltipProps } from "@opencode/ui/tooltip"
 export { Dialog } from "@opencode/ui/dialog"
+export { ContextMenu } from "@opencode/ui/context-menu"
+export { HoverCard } from "@opencode/ui/hover-card"
+export { Popover } from "@opencode/ui/popover"
+export { ResizeHandle } from "@opencode/ui/resize-handle"
+export { Spinner } from "@opencode/ui/spinner"
+
+export { Tooltip }
+export type { IconProps }
+
+export function TooltipKeybind(props: Omit<TooltipProps, "value"> & { title: string; keybind: string }) {
+  const [local, rest] = splitProps(props, ["title", "keybind"])
+  return (
+    <Tooltip
+      {...rest}
+      value={
+        <div data-slot="tooltip-keybind">
+          <span>{local.title}</span>
+          <span data-slot="tooltip-keybind-key">{local.keybind}</span>
+        </div>
+      }
+    />
+  )
+}
 
 export function Icon(props: IconProps) {
   const [local, rest] = splitProps(props, ["name"])
@@ -66,8 +88,4 @@ export function IconButton(props: IconButtonProps) {
       icon={typeof local.icon === "string" ? <Icon name={local.icon} size={local.size === "large" ? "normal" : "small"} /> : local.icon}
     />
   )
-}
-
-export function Spinner(props: ComponentProps<"svg">) {
-  return <Loader {...props} />
 }
